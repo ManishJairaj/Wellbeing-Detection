@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+
+{% block page_id %}discoveries{% endblock %}
+{% block title %}Hidden Discoveries — Wellbeing Detective{% endblock %}
+
+{% block content %}
+<div class="discoveries-page">
+
+  <!-- Header with Refresh Button -->
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+      <h2 class="fw-bold mb-1">🔍 Hidden Discoveries & Recurring Patterns</h2>
+      <p class="text-secondary mb-0">
+        NLP-driven pattern discovery across your longitudinal wellbeing experiences.
+      </p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <button id="refreshDiscoveriesBtn" class="btn btn-primary d-inline-flex align-items-center gap-2">
+        <span id="refreshSpinner" class="spinner-border spinner-border-sm d-none" role="status" aria-hidden="true"></span>
+        <span id="refreshIcon">🔄</span>
+        <span id="refreshText">Refresh Patterns</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Insufficient Data Container (< 10 entries) -->
+  <div id="insufficientDataContainer" class="d-none">
+    <div class="detective-card mb-4 border-warning">
+      <div class="card-body-clean text-center py-5">
+        <div class="fs-1 mb-3">⚖️</div>
+        <h4 class="fw-bold mb-2">Insufficient Empirical Evidence</h4>
+        <p class="text-secondary mx-auto mb-4" style="max-width: 620px;">
+          To maintain academic integrity and prevent false conclusions, Wellbeing Detective requires at least
+          <strong>10 processed journal entries</strong> before mining recurring patterns.
+          Patterns are only asserted when supported by statistically significant evidence, rather than forced prematurely.
+        </p>
+
+        <!-- Progress meter -->
+        <div class="mx-auto mb-4" style="max-width: 440px;">
+          <div class="d-flex justify-content-between small text-muted mb-1">
+            <span>Journal Entries Analyzed</span>
+            <span id="entryCountProgressText" class="fw-bold text-dark">0 / 10</span>
+          </div>
+          <div class="progress" style="height: 12px; border-radius: 6px;">
+            <div id="entryProgressBar" class="progress-bar bg-primary progress-bar-striped progress-bar-animated" role="progressbar" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-center gap-3">
+          <a href="/journal" class="btn btn-primary">
+            ✍️ Write a Journal Entry
+          </a>
+          <button id="seedDemoDataBtn" class="btn btn-outline-secondary">
+            📚 Load 14 Longitudinal Demo Entries
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Discoveries Container (>= 10 entries) -->
+  <div id="discoveriesContentContainer" class="d-none">
+    
+    <!-- Analytics Summary Bar -->
+    <div class="row g-3 mb-4">
+      <div class="col-md-4">
+        <div class="detective-card h-100 p-3">
+          <div class="small text-muted text-uppercase fw-semibold mb-1">Total Patterns Mined</div>
+          <div id="totalPatternsCount" class="fs-2 fw-bold text-primary">0</div>
+          <div class="small text-secondary">Statistically verified associations</div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="detective-card h-100 p-3">
+          <div class="small text-muted text-uppercase fw-semibold mb-1">Processed Entries</div>
+          <div id="entriesAnalyzedCount" class="fs-2 fw-bold text-dark">0</div>
+          <div class="small text-secondary">Longitudinal reflection corpus</div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="detective-card h-100 p-3">
+          <div class="small text-muted text-uppercase fw-semibold mb-1">Discovery Methodology</div>
+          <div class="fs-6 fw-bold text-success mb-1">5 Unsupervised NLP Methods</div>
+          <div class="small text-secondary">Co-occurrence, Causal, Clusters, Temporal, Trends</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filter Navigation Pills -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+      <div class="btn-group" role="group" aria-label="Pattern filters" id="patternFilterGroup">
+        <button type="button" class="btn btn-sm btn-outline-primary active" data-filter="all">All Discoveries</button>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-filter="co_occurrence">Co-occurrence</button>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-filter="explicit_relation">Explicit Relations</button>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-filter="semantic_cluster">Semantic Clusters</button>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-filter="temporal_recurrence">Temporal Recurrence</button>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-filter="trend">Trends</button>
+      </div>
+
+      <div class="small text-secondary" id="patternFilteredCount">
+        Showing all patterns
+      </div>
+    </div>
+
+    <!-- Patterns Grid -->
+    <div id="patternsGrid" class="row g-3 mb-4">
+      <!-- Populated dynamically via JS -->
+    </div>
+  </div>
+
+  <!-- Methodology Infobox -->
+  <div class="detective-card mb-4">
+    <div class="card-header-clean d-flex align-items-center justify-content-between">
+      <h5 class="mb-0"><span>🧠</span> Unsupervised Pattern Discovery Pipeline</h5>
+      <span class="badge bg-light text-secondary border">Academic Methodology</span>
+    </div>
+    <div class="card-body-clean">
+      <div class="row g-4 text-center">
+        <div class="col-md-3">
+          <div class="p-3 rounded border bg-light h-100">
+            <div class="fs-4 mb-2">📝</div>
+            <h6 class="fw-bold mb-1">1. Aspect Extraction</h6>
+            <p class="small text-muted mb-0">Daily entries parsed into 8 wellbeing dimensions, negation scopes, and temporal anchors.</p>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="p-3 rounded border bg-light h-100">
+            <div class="fs-4 mb-2">📊</div>
+            <h6 class="fw-bold mb-1">2. Association Rules</h6>
+            <p class="small text-muted mb-0">Calculates Support, Confidence, and Lift (&gt; 1.15) for recurring co-occurrences.</p>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="p-3 rounded border bg-light h-100">
+            <div class="fs-4 mb-2">⚡</div>
+            <h6 class="fw-bold mb-1">3. Causal &amp; Temporal Links</h6>
+            <p class="small text-muted mb-0">Dependency parsing extracts explicit causal links without conflating correlation with causation.</p>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="p-3 rounded border bg-light h-100">
+            <div class="fs-4 mb-2">🔬</div>
+            <h6 class="fw-bold mb-1">4. Semantic Clusters</h6>
+            <p class="small text-muted mb-0">Sentence Transformers cluster paraphrases into recurring experiential themes.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Supporting Evidence Modal -->
+<div class="modal fade" id="evidenceModal" tabindex="-1" aria-labelledby="evidenceModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title fw-bold" id="evidenceModalLabel">Supporting Ground-Truth Evidence</h5>
+          <small class="text-secondary" id="evidenceModalSubtitle">Authentic journal entries supporting this observation</small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        
+        <!-- Academic Limitations Callout -->
+        <div class="alert alert-warning d-flex align-items-start gap-2 mb-3">
+          <span class="fs-5">⚠️</span>
+          <div>
+            <strong class="d-block mb-1">Academic Limitation:</strong>
+            <span id="evidenceModalLimitations" class="small"></span>
+          </div>
+        </div>
+
+        <h6 class="fw-bold mb-2">Corpus Entries (<span id="evidenceEntriesCount">0</span> supporting entries):</h6>
+        <div id="evidenceEntriesList" class="d-flex flex-column gap-3">
+          <!-- Populated dynamically via JS -->
+        </div>
+
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

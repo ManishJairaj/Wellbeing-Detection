@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+
+{% block page_id %}analysis{% endblock %}
+{% block title %}Experience Analysis — Wellbeing Detective{% endblock %}
+
+{% block content %}
+<div class="analysis-page" id="analysisContainer" data-entry-id="{{ entry.id if entry else (entry_id if entry_id else '') }}">
+
+  <!-- Page Header & Action Controls -->
+  <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+    <div>
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <h2 class="mb-0">🔬 Experience Analysis</h2>
+        <span class="badge bg-light text-secondary border">NLP Inspection</span>
+      </div>
+      <p class="text-secondary mb-0">Linguistic breakdown of wellbeing aspects, polarity sentiment, negations, and relations.</p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <a href="/journal" class="btn btn-detective-outline">
+        <span>✏️ New Journal Entry</span>
+      </a>
+      <a href="/" class="btn btn-detective-outline">
+        <span>📊 Dashboard</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Processing Status Banner (Dynamically updated via Polling) -->
+  <div id="analysisStatusBanner" class="mb-4">
+    <!-- Initial default state or updated by main.js polling -->
+    <div class="d-flex align-items-center justify-content-between p-3 rounded-3" style="background: #fef3c7; border: 1px solid #fde68a;">
+      <div class="d-flex align-items-center gap-3">
+        <div class="spinner-border text-warning" role="status" style="width: 1.5rem; height: 1.5rem;"></div>
+        <div>
+          <h6 class="mb-0 text-dark font-weight-bold">Analysing your entry...</h6>
+          <small class="text-secondary">Extracting aspects, polarity, and relation links via NLP pipeline</small>
+        </div>
+      </div>
+      <span class="status-badge status-pending"><span class="spinner-dot"></span> In Progress</span>
+    </div>
+  </div>
+
+  <!-- Error Card (Hidden by default) -->
+  <div id="analysisErrorCard" class="detective-card mb-4 border-danger" style="display: none;">
+    <div class="card-body-clean text-center p-4">
+      <div class="text-danger mb-2" style="font-size: 2rem;">⚠️</div>
+      <h5 class="text-danger">Analysis Failed</h5>
+      <p class="text-secondary mb-3 error-detail-text">An unexpected error occurred during NLP processing.</p>
+      <div class="d-flex justify-content-center gap-2">
+        <button class="btn btn-sm btn-detective" onclick="window.location.reload()">Retry Analysis</button>
+        <a href="/journal" class="btn btn-sm btn-detective-outline">Back to Journal</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Skeleton Loading State (Shown while pending) -->
+  <div id="analysisSkeleton" class="mb-4">
+    <!-- Raw text skeleton -->
+    <div class="detective-card mb-4 p-4">
+      <div class="skeleton-box mb-3" style="width: 30%; height: 20px;"></div>
+      <div class="skeleton-box mb-2" style="width: 100%; height: 16px;"></div>
+      <div class="skeleton-box mb-2" style="width: 95%; height: 16px;"></div>
+      <div class="skeleton-box" style="width: 70%; height: 16px;"></div>
+    </div>
+
+    <!-- Aspects skeleton cards grid -->
+    <div class="row g-3">
+      <div class="col-md-6">
+        <div class="skeleton-card">
+          <div class="skeleton-box mb-3" style="width: 40%; height: 24px;"></div>
+          <div class="skeleton-box mb-2" style="width: 80%; height: 20px;"></div>
+          <div class="skeleton-box mt-4" style="width: 50%; height: 16px;"></div>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="skeleton-card">
+          <div class="skeleton-box mb-3" style="width: 40%; height: 24px;"></div>
+          <div class="skeleton-box mb-2" style="width: 80%; height: 20px;"></div>
+          <div class="skeleton-box mt-4" style="width: 50%; height: 16px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Real Content Container (Shown when processed) -->
+  <div id="analysisResultsContent" style="display: none;">
+
+    <!-- 1. Raw Journal Entry Card -->
+    <div class="detective-card mb-4">
+      <div class="card-header-clean">
+        <div class="d-flex align-items-center gap-2">
+          <span>📅</span>
+          <h5 class="mb-0">Journal Entry &bull; <span id="entryDateDisplay" class="fw-normal text-secondary">Today</span></h5>
+        </div>
+        <span class="badge bg-light text-secondary">Original Source</span>
+      </div>
+      <div class="card-body-clean">
+        <div class="entry-quote-box mb-0">
+          <p id="entryTextDisplay" class="mb-0 fst-normal text-dark" style="white-space: pre-line;">
+            Loading journal entry text...
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Aspects Section Header -->
+    <div class="d-flex align-items-center justify-content-between mb-3">
+      <div>
+        <h4 class="mb-1">🎯 Extracted Wellbeing Aspects</h4>
+        <p class="text-secondary small mb-0">Key dimensions recognized by phrase match, dependency parsing, and semantic rules.</p>
+      </div>
+      <span class="badge bg-white border text-primary px-3 py-2 fw-semibold" id="aspectCountBadge">
+        0 Identified
+      </span>
+    </div>
+
+    <!-- Aspects Cards Grid (2 per row on desktop) -->
+    <div class="row g-3 mb-4" id="aspectsGrid">
+      <!-- Populated dynamically by main.js renderAnalysisResults() -->
+    </div>
+
+    <!-- 3. Relations Section -->
+    <div class="detective-card mb-4">
+      <div class="card-header-clean">
+        <div>
+          <h5 class="mb-1"><span>🔗</span> Experience Relations & Co-occurrences</h5>
+          <small class="text-secondary">Aspects that appeared together, or with explicit syntactic or causal cues</small>
+        </div>
+        <span class="badge bg-white border text-secondary px-3 py-2 fw-semibold" id="relationCountBadge">
+          0 Mapped
+        </span>
+      </div>
+      <div class="card-body-clean">
+        <div id="relationsContainer">
+          <!-- Populated dynamically by main.js renderAnalysisResults() -->
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. Semantic Similarity & Similar Past Experiences (Stage 2) -->
+    <div class="detective-card mb-4">
+      <div class="card-header-clean">
+        <div>
+          <h5 class="mb-1"><span>🧠</span> Semantically Similar Past Experiences</h5>
+          <small class="text-secondary">Dense 384-dimensional vector matches (all-MiniLM-L6-v2) connecting recurring themes</small>
+        </div>
+        <span class="badge bg-white border text-secondary px-3 py-2 fw-semibold" id="similarCountBadge">
+          0 Found
+        </span>
+      </div>
+      <div class="card-body-clean">
+        <div id="similarEntriesContainer">
+          <!-- Populated dynamically by main.js renderAnalysisResults() -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Stage 2 Active Note & Model Provenance -->
+    <div class="p-3 mb-4 rounded-3 border bg-light text-secondary small d-flex align-items-center gap-3">
+      <span style="font-size: 1.6rem;">🔬</span>
+      <div>
+        <strong class="text-dark">Neural Intelligence Active:</strong>
+        Aspect-level emotions are classified using DistilRoBERTa (with automatic VADER fallback). Semantic similarity is powered by 384-dimensional dense sentence embeddings persisted locally via compressed <code>.npz</code> archives.
+      </div>
+    </div>
+
+  </div>
+
+</div>
+{% endblock %}

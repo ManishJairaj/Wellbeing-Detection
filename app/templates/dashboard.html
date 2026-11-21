@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+
+{% block page_id %}dashboard{% endblock %}
+{% block title %}Dashboard — Wellbeing Detective{% endblock %}
+
+{% block content %}
+<div class="dashboard-page">
+
+  <!-- Welcome Banner -->
+  <div class="welcome-banner">
+    <div class="row align-items-center">
+      <div class="col-lg-8">
+        <h1>Welcome to Wellbeing Detective</h1>
+        <p>
+          An NLP-driven wellbeing journal analysis system. Understand the subtle interactions between your sleep, stress, energy, physical activity, and mood through automated extraction and pattern discovery.
+        </p>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="/journal" class="btn btn-detective">
+            <span>✏️ Write Today's Entry</span>
+          </a>
+          <a href="/timeline" class="btn btn-detective-secondary">
+            <span>📈 View Experience Timeline</span>
+          </a>
+        </div>
+      </div>
+      <div class="col-lg-4 text-end d-none d-lg-block">
+        <div style="font-size: 5.5rem; opacity: 0.85; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.2));">
+          🧘
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4 Stat Cards Row -->
+  <div class="row g-3 mb-4">
+    <!-- Stat 1: Total Entries -->
+    <div class="col-sm-6 col-xl-3">
+      <div class="stat-card">
+        <div class="stat-icon primary">
+          📚
+        </div>
+        <div class="stat-content">
+          <div class="stat-label">Total Entries</div>
+          <div class="stat-value" id="statTotalEntries">...</div>
+          <div class="stat-subtext">Logged journal records</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stat 2: Processed Entries -->
+    <div class="col-sm-6 col-xl-3">
+      <div class="stat-card">
+        <div class="stat-icon success">
+          🔬
+        </div>
+        <div class="stat-content">
+          <div class="stat-label">Processed Entries</div>
+          <div class="stat-value" id="statProcessedEntries">...</div>
+          <div class="stat-subtext">Analyzed with NLP</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stat 3: Most Common Aspect -->
+    <div class="col-sm-6 col-xl-3">
+      <div class="stat-card">
+        <div class="stat-icon secondary">
+          🎯
+        </div>
+        <div class="stat-content">
+          <div class="stat-label">Primary Aspect</div>
+          <div class="stat-value fs-5" id="statCommonAspect">Sleep Quality</div>
+          <div class="stat-subtext">Top extracted category</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stat 4: Days Tracked -->
+    <div class="col-sm-6 col-xl-3">
+      <div class="stat-card">
+        <div class="stat-icon warning">
+          🗓️
+        </div>
+        <div class="stat-content">
+          <div class="stat-label">Days Tracked</div>
+          <div class="stat-value" id="statDaysTracked">...</div>
+          <div class="stat-subtext">Consecutive coverage</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Grid: Recent Entries (8 cols) + Side Highlights (4 cols) -->
+  <div class="row g-4">
+    <!-- Left Column: Recent Entries -->
+    <div class="col-lg-8">
+      <div class="detective-card mb-4">
+        <div class="card-header-clean">
+          <h5>
+            <span>📝</span> Recent Journal Entries
+          </h5>
+          <a href="/journal" class="small fw-semibold text-primary">View All History ➔</a>
+        </div>
+        <div class="p-0">
+          <!-- Entries loaded dynamically by main.js -->
+          <div id="recentEntriesList">
+            <!-- Loading Skeleton placeholder -->
+            <div class="p-4">
+              <div class="skeleton-box mb-3" style="height: 50px;"></div>
+              <div class="skeleton-box mb-3" style="height: 50px;"></div>
+              <div class="skeleton-box" style="height: 50px;"></div>
+            </div>
+          </div>
+
+          <!-- Empty State (Hidden by default, shown by JS if 0 entries) -->
+          <div id="dashboardEmptyState" class="empty-state" style="display: none;">
+            <div class="empty-state-icon">📖</div>
+            <h5 class="empty-state-title">No Journal Entries Yet</h5>
+            <p class="empty-state-text">
+              Start your wellbeing journey today! Write about your day, how well you slept, stress points, or what energized you.
+            </p>
+            <a href="/journal" class="btn btn-detective">
+              <span>✍️ Write Your First Entry</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Overview of Extracted Wellbeing Aspects -->
+      <div class="detective-card">
+        <div class="card-header-clean">
+          <h5>
+            <span>🏷️</span> Tracked Wellbeing Dimensions
+          </h5>
+          <span class="badge bg-light text-secondary">NLP Taxonomy</span>
+        </div>
+        <div class="card-body-clean">
+          <div class="row g-2">
+            <div class="col-6 col-md-3">
+              <div class="p-2 rounded border bg-light text-center">
+                <span class="aspect-badge aspect-sleep mb-1">🛌 Sleep</span>
+                <div class="small text-muted">Duration, restfulness</div>
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="p-2 rounded border bg-light text-center">
+                <span class="aspect-badge aspect-stress mb-1">⚡ Stress</span>
+                <div class="small text-muted">Anxiety, pressure</div>
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="p-2 rounded border bg-light text-center">
+                <span class="aspect-badge aspect-energy mb-1">🔋 Energy</span>
+                <div class="small text-muted">Vigor, fatigue</div>
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="p-2 rounded border bg-light text-center">
+                <span class="aspect-badge aspect-concentration mb-1">🎯 Focus</span>
+                <div class="small text-muted">Distraction, flow</div>
+              </div>
+            </div>
+            <div class="col-6 col-md-3 mt-2">
+              <div class="p-2 rounded border bg-light text-center">
+                <span class="aspect-badge aspect-physical_activity mb-1">🏃 Activity</span>
+                <div class="small text-muted">Exercise, walks</div>
+              </div>
+            </div>
+            <div class="col-6 col-md-3 mt-2">
+              <div class="p-2 rounded border bg-light text-center">
+                <span class="aspect-badge aspect-mood mb-1">😊 Mood</span>
+                <div class="small text-muted">Overall affect</div>
+              </div>
+            </div>
+            <div class="col-6 col-md-3 mt-2">
+              <div class="p-2 rounded border bg-light text-center">
+                <span class="aspect-badge aspect-workload mb-1">💼 Workload</span>
+                <div class="small text-muted">Tasks, deadlines</div>
+              </div>
+            </div>
+            <div class="col-6 col-md-3 mt-2">
+              <div class="p-2 rounded border bg-light text-center">
+                <span class="aspect-badge aspect-food mb-1">🥗 Food</span>
+                <div class="small text-muted">Meals, hydration</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Discoveries Teaser & System Status -->
+    <div class="col-lg-4">
+      <!-- Quick Entry Prompt Card -->
+      <div class="detective-card mb-4" style="background: linear-gradient(180deg, #ffffff 0%, #f9fafb 100%);">
+        <div class="card-header-clean">
+          <h5><span>💡</span> Today's Reflection</h5>
+        </div>
+        <div class="card-body-clean">
+          <p class="small text-secondary mb-3">
+            "How did your sleep quality last night impact your afternoon concentration levels and energy today?"
+          </p>
+          <a href="/journal" class="btn btn-sm btn-detective w-100">
+            Write Reflection ➔
+          </a>
+        </div>
+      </div>
+
+      <!-- Recent Discoveries Teaser -->
+      <div class="detective-card mb-4">
+        <div class="card-header-clean">
+          <h5><span>🔍</span> Hidden Discoveries</h5>
+          <span class="badge bg-primary text-white">Stage 3</span>
+        </div>
+        <div class="card-body-clean">
+          <div class="p-3 mb-3 rounded border" style="background-color: #f8fafc;">
+            <div class="d-flex align-items-center gap-2 mb-2">
+              <span class="badge bg-secondary">Upcoming Engine</span>
+              <small class="text-muted">Pattern Miner</small>
+            </div>
+            <div class="fw-semibold small text-dark mb-1">
+              "Late evening screen time is correlated with a 40% drop in next-day deep sleep."
+            </div>
+            <small class="text-muted">Once more entries are recorded, Wellbeing Detective automatically mines association rules between your daily factors.</small>
+          </div>
+          <a href="/discoveries" class="btn btn-sm btn-detective-outline w-100">
+            Explore Pattern Mining ➔
+          </a>
+        </div>
+      </div>
+
+      <!-- Architecture & Privacy Status -->
+      <div class="detective-card">
+        <div class="card-header-clean">
+          <h5><span>🛡️</span> Architecture & Privacy</h5>
+        </div>
+        <div class="card-body-clean">
+          <ul class="list-unstyled mb-0 small text-secondary">
+            <li class="mb-2 d-flex align-items-center gap-2">
+              <span class="text-success">●</span> <strong>100% Local Storage:</strong> SQLite database
+            </li>
+            <li class="mb-2 d-flex align-items-center gap-2">
+              <span class="text-success">●</span> <strong>NLP Engine:</strong> spaCy + Rule/Lexicon
+            </li>
+            <li class="d-flex align-items-center gap-2">
+              <span class="text-success">●</span> <strong>Zero Cloud Telemetry:</strong> Full privacy
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

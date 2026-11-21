@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+
+{% block page_id %}journal{% endblock %}
+{% block title %}Daily Journal — Wellbeing Detective{% endblock %}
+
+{% block content %}
+<div class="journal-page">
+  <!-- Page Header -->
+  <div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+    <div>
+      <h2 class="mb-1">📝 Daily Journal</h2>
+      <p class="text-secondary mb-0">Record your daily reflections, sensations, habits, and wellbeing experiences.</p>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge bg-light text-secondary border px-3 py-2">
+        🔒 Private & On-Device
+      </span>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- Left Column (8/12): New Entry Form -->
+    <div class="col-lg-8">
+      <div class="detective-card">
+        <div class="card-header-clean">
+          <h5><span>✍️</span> Write Journal Entry</h5>
+          <span class="small text-muted">NLP extraction runs automatically on save</span>
+        </div>
+
+        <div class="card-body-clean">
+          <form id="journalForm">
+            <!-- Date & Header Controls -->
+            <div class="row g-3 mb-3">
+              <div class="col-md-5">
+                <label for="journalDate" class="form-label">Entry Date</label>
+                <div class="input-group">
+                  <span class="input-group-text bg-white border-end-0">📅</span>
+                  <input
+                    type="date"
+                    class="form-control border-start-0"
+                    id="journalDate"
+                    name="date"
+                    required
+                  >
+                </div>
+              </div>
+              <div class="col-md-7 d-flex align-items-end">
+                <div class="small text-muted pb-1">
+                  💡 Tip: Mention quantities (e.g. <em>"slept 7 hours"</em>, <em>"drank 2 cups of coffee"</em>) for numeric extraction.
+                </div>
+              </div>
+            </div>
+
+            <!-- Prompt Inspiration Chips -->
+            <div class="mb-3">
+              <label class="form-label d-block">Quick Inspiration Tags <small class="text-muted fw-normal">(Click to insert)</small></label>
+              <div class="prompt-chips-wrapper">
+                <button type="button" class="prompt-chip" data-prompt="Last night I slept for 7 hours and felt rested.">
+                  🛌 Sleep Quality
+                </button>
+                <button type="button" class="prompt-chip" data-prompt="Work deadlines caused a lot of stress this morning.">
+                  ⚡ Stress & Pressure
+                </button>
+                <button type="button" class="prompt-chip" data-prompt="Had great energy throughout the afternoon.">
+                  🔋 High Energy
+                </button>
+                <button type="button" class="prompt-chip" data-prompt="I couldn't concentrate on my tasks today.">
+                  🎯 Concentration
+                </button>
+                <button type="button" class="prompt-chip" data-prompt="Went for a 30-minute jog in the park.">
+                  🏃 Physical Activity
+                </button>
+                <button type="button" class="prompt-chip" data-prompt="Ate a healthy salad and drank plenty of water.">
+                  🥗 Food & Nutrition
+                </button>
+              </div>
+            </div>
+
+            <!-- Journal Textarea -->
+            <div class="mb-3">
+              <label for="journalText" class="form-label">Your Experience</label>
+              <textarea
+                id="journalText"
+                name="text"
+                class="journal-textarea"
+                rows="9"
+                placeholder="Describe your day, experiences, sleep, energy, stress, food, exercise, or concentration... (e.g. 'I woke up after 6 hours of broken sleep and felt sluggish all morning. However, after going for a 20-minute run at lunch, my stress reduced and my focus improved significantly.')"
+                required
+              ></textarea>
+
+              <div class="d-flex align-items-center justify-content-between mt-2 small text-muted">
+                <div>
+                  <span id="wordCount">0</span> words &bull; <span id="charCount">0</span> characters
+                </div>
+                <div>
+                  <span class="text-primary fw-medium">NLP Extraction:</span> Active
+                </div>
+              </div>
+            </div>
+
+            <!-- Form Actions -->
+            <div class="d-flex align-items-center justify-content-between pt-3 border-top">
+              <button type="button" class="btn btn-sm btn-link text-muted" onclick="document.getElementById('journalText').value = ''; document.getElementById('journalText').dispatchEvent(new Event('input'));">
+                Clear Text
+              </button>
+              <button type="submit" id="saveJournalBtn" class="btn btn-detective px-4 py-2">
+                <span>✨ Save & Analyze Experience</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Pipeline Guidance Note -->
+      <div class="p-3 mt-3 rounded-3 border bg-white small text-secondary d-flex align-items-start gap-3">
+        <span style="font-size: 1.5rem; line-height: 1;">🔬</span>
+        <div>
+          <strong class="text-dark">How the NLP Detective Works:</strong>
+          Upon saving, your entry is analyzed using an automated linguistic pipeline. It detects 8 wellbeing aspect dimensions, checks for syntactic negation (e.g., "didn't feel tired"), extracts quantities, and maps co-occurring experiences.
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column (4/12): Entry History -->
+    <div class="col-lg-4">
+      <div class="detective-card">
+        <div class="card-header-clean">
+          <h5><span>📚</span> Entry History</h5>
+          <span class="badge bg-secondary-subtle text-secondary small">Stored Locally</span>
+        </div>
+
+        <div class="card-body-clean p-3 pb-0 border-bottom">
+          <!-- Search Input -->
+          <div class="search-wrapper mb-2">
+            <span class="search-icon">🔍</span>
+            <input
+              type="text"
+              id="searchHistoryInput"
+              class="search-input"
+              placeholder="Search previous entries..."
+            >
+          </div>
+        </div>
+
+        <!-- History Entry List Container -->
+        <div id="journalHistoryList" style="max-height: 540px; overflow-y: auto;">
+          <!-- Skeleton Loading placeholder -->
+          <div class="p-3">
+            <div class="skeleton-box mb-2" style="height: 60px;"></div>
+            <div class="skeleton-box mb-2" style="height: 60px;"></div>
+            <div class="skeleton-box" style="height: 60px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
