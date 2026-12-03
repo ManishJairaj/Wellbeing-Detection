@@ -1,19 +1,11 @@
 """
-Model Registry — Wellbeing Detective NLP Pipeline
+Model Registry — Wellbeing Detective Hybrid Architecture (Architecture B)
 
-Loads all NLP models ONCE at application startup and exposes them as
-module-level singletons. Every NLP module imports from here rather than
-loading models independently.
-
-With 18 GB RAM available, all three models are loaded eagerly:
-  1. spaCy en_core_web_sm       ~12 MB   <1s
-  2. all-MiniLM-L6-v2           ~90 MB   ~3s
-  3. emotion-english-distilroberta-base  ~250 MB  ~8s
-
-If the DistilRoBERTa model fails to load (network issue, corrupted cache,
-insufficient memory), the registry logs a warning and sets
-emotion_fallback_active=True. The application continues with VADER-based
-sentiment as a fallback. All other modules remain fully operational.
+Manages local NLP models loaded ONCE at application startup and exposes
+Gemini LLM configuration readiness:
+  1. all-MiniLM-L6-v2 (sentence-transformers) — local 384-d embeddings & semantic search
+  2. spaCy en_core_web_sm (optional) — local sentence segmentation utility
+  3. Gemini API (cloud LLM) — configuration & readiness status (never exposes API key)
 """
 from __future__ import annotations
 
@@ -21,7 +13,7 @@ import logging
 import os
 from typing import Any, Optional
 
-# Prioritize local offline cache to guarantee private, zero-latency inference
+# Prioritize local offline cache for SentenceTransformer (MiniLM)
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
 
@@ -30,82 +22,55 @@ logger = logging.getLogger(__name__)
 
 class ModelRegistry:
     """
-    Singleton registry for all NLP models.
-
-    Usage:
-        # At startup:
-        ModelRegistry.initialize(settings)
-
-        # In NLP modules:
-        nlp = ModelRegistry.get_spacy()
-        st  = ModelRegistry.get_sentence_transformer()
-        ep  = ModelRegistry.get_emotion_pipeline()   # None if fallback active
+    Singleton registry for local NLP models and Gemini configuration status.
     """
 
     _initialized: bool = False
 
-    # Model instances
     spacy_nlp: Optional[Any] = None
     sentence_transformer: Optional[Any] = None
-    emotion_pipeline: Optional[Any] = None
-
-    # Fallback flag — True when DistilRoBERTa could not be loaded
-    emotion_fallback_active: bool = False
+    _settings: Optional[Any] = None
 
     @classmethod
     def initialize(cls, settings: Any) -> None:
         """
-        Load all NLP models. Called once during FastAPI startup.
+        Load local NLP models once during FastAPI startup.
         Idempotent — subsequent calls are no-ops.
-
-        Args:
-            settings: Application settings object (app.config.Settings).
-
-        Raises:
-            RuntimeError: If spaCy model is missing (requires manual download).
-            RuntimeError: If SentenceTransformer fails (network or disk issue).
         """
+        cls._settings = settings
         if cls._initialized:
             logger.debug("ModelRegistry already initialized — skipping.")
             return
 
-        # -----------------------------------------------------------------
-        # 1. spaCy — required; raises if model not downloaded
-        # -----------------------------------------------------------------
+        # 1. spaCy (optional sentence segmentation helper)
         cls._load_spacy(settings.SPACY_MODEL)
 
-        # -----------------------------------------------------------------
-        # 2. Sentence Transformer — required; auto-downloads from HuggingFace
-        # -----------------------------------------------------------------
+        # 2. Sentence Transformer (MiniLM — required for local embeddings & semantic search)
         cls._load_sentence_transformer(settings.SENTENCE_TRANSFORMER_MODEL)
 
-        # -----------------------------------------------------------------
-        # 3. Emotion model — optional; falls back to VADER on failure
-        # -----------------------------------------------------------------
-        cls._load_emotion_model(settings.EMOTION_MODEL)
-
         cls._initialized = True
+        gemini_ready = bool(getattr(settings, "is_gemini_configured", False))
         logger.info(
             "ModelRegistry initialization complete. "
-            f"Emotion fallback active: {cls.emotion_fallback_active}"
+            f"MiniLM loaded: {cls.sentence_transformer is not None}, "
+            f"Gemini configured: {gemini_ready} (model={getattr(settings, 'GEMINI_MODEL', 'unknown')})"
         )
 
     @classmethod
     def _load_spacy(cls, model_name: str) -> None:
-        """Load spaCy language model."""
-        import spacy  # type: ignore[import]
-
-        logger.info(f"Loading spaCy model '{model_name}'...")
+        """Load spaCy language model for sentence segmentation (falls back to regex if absent)."""
         try:
+            import spacy  # type: ignore[import]
+
+            logger.info(f"Loading spaCy model '{model_name}'...")
             cls.spacy_nlp = spacy.load(model_name)
             logger.info(f"✓ spaCy '{model_name}' loaded.")
-        except OSError as exc:
-            msg = (
-                f"spaCy model '{model_name}' not found. "
-                f"Run:  python -m spacy download {model_name}"
+        except Exception as exc:
+            logger.warning(
+                f"spaCy model '{model_name}' unavailable ({exc}). "
+                "Using regex sentence segmentation fallback."
             )
-            logger.critical(msg)
-            raise RuntimeError(msg) from exc
+            cls.spacy_nlp = None
 
     @classmethod
     def _load_sentence_transformer(cls, model_name: str) -> None:
@@ -125,56 +90,8 @@ class ModelRegistry:
             raise RuntimeError(msg) from exc
 
     @classmethod
-    def _load_emotion_model(cls, model_name: str) -> None:
-        """
-        Load HuggingFace emotion classification model.
-        Falls back to VADER if the model cannot be loaded.
-        """
-        logger.info(f"Loading emotion model '{model_name}'...")
-        try:
-            from transformers import pipeline  # type: ignore[import]
-
-            try:
-                cls.emotion_pipeline = pipeline(
-                    "text-classification",
-                    model=model_name,
-                    top_k=None,  # Return all class scores, not just the top one
-                    device=-1,   # CPU (device=0 for GPU if available)
-                    truncation=True,
-                    max_length=512,
-                    model_kwargs={"local_files_only": True},
-                )
-            except Exception:
-                cls.emotion_pipeline = pipeline(
-                    "text-classification",
-                    model=model_name,
-                    top_k=None,
-                    device=-1,
-                    truncation=True,
-                    max_length=512,
-                )
-            cls.emotion_fallback_active = False
-            logger.info(f"✓ Emotion model '{model_name}' loaded.")
-        except Exception as exc:
-            logger.warning(
-                f"Could not load emotion model '{model_name}': {exc}\n"
-                "Activating VADER-based emotion fallback. "
-                "Emotion labels will be less precise but the application is fully functional."
-            )
-            cls.emotion_pipeline = None
-            cls.emotion_fallback_active = True
-
-    # -----------------------------------------------------------------
-    # Accessors — used by NLP modules
-    # -----------------------------------------------------------------
-
-    @classmethod
-    def get_spacy(cls) -> Any:
-        """Return the loaded spaCy Language object."""
-        if cls.spacy_nlp is None:
-            raise RuntimeError(
-                "ModelRegistry not initialized. Call ModelRegistry.initialize() first."
-            )
+    def get_spacy(cls) -> Optional[Any]:
+        """Return the loaded spaCy Language object, or None if unavailable."""
         return cls.spacy_nlp
 
     @classmethod
@@ -187,21 +104,25 @@ class ModelRegistry:
         return cls.sentence_transformer
 
     @classmethod
-    def get_emotion_pipeline(cls) -> Optional[Any]:
-        """
-        Return the HuggingFace emotion pipeline, or None if fallback is active.
-        Callers must check for None and use VADER fallback if so.
-        """
-        return cls.emotion_pipeline
-
-    @classmethod
     def status(cls) -> dict[str, Any]:
-        """Return a status dict for the /api/models/status endpoint."""
+        """Return a safe status dict for /api/models/status (never exposes API keys)."""
+        from app.config import settings as default_settings
+
+        cfg = cls._settings or default_settings
+        gemini_configured = bool(getattr(cfg, "is_gemini_configured", False))
+        gemini_model = getattr(cfg, "GEMINI_MODEL", None)
+        st_loaded = cls.sentence_transformer is not None
+
         return {
             "initialized": cls._initialized,
+            "architecture": "hybrid_llm_local_nlp",
+            "gemini_configured": gemini_configured,
+            "gemini_status": "configured" if gemini_configured else "missing_api_key",
+            "gemini_model": gemini_model,
+            "sentence_transformer": st_loaded,
+            "embedding_model": getattr(cfg, "SENTENCE_TRANSFORMER_MODEL", "sentence-transformers/all-MiniLM-L6-v2"),
+            "embedding_dim": 384,
             "spacy": cls.spacy_nlp is not None,
             "spacy_model": cls.spacy_nlp.meta.get("name") if cls.spacy_nlp else None,
-            "sentence_transformer": cls.sentence_transformer is not None,
-            "emotion_model": cls.emotion_pipeline is not None,
-            "emotion_fallback_active": cls.emotion_fallback_active,
+            "overall_ready": st_loaded and gemini_configured,
         }

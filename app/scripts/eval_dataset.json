@@ -1,0 +1,59 @@
+[
+  {
+    "id": "eval_01",
+    "entry_date": "2026-12-01",
+    "entry_text": "I slept only four hours last night because I was worried about my assignment.",
+    "expected_experiences": [
+      {"aspect": "sleep", "polarity": "negative", "negated": false, "emotion": "sadness", "temporal_reference": "last night", "resolved_date": "2026-11-30"},
+      {"aspect": "stress", "polarity": "negative", "negated": false, "emotion": "fear"},
+      {"aspect": "workload", "polarity": "negative", "negated": false, "emotion": "fear"}
+    ],
+    "expected_relations": [
+      {"source_aspect": "stress", "target_aspect": "sleep", "relation_type": "explicit_causal"}
+    ]
+  },
+  {
+    "id": "eval_02",
+    "entry_date": "2026-12-02",
+    "entry_text": "I wasn't stressed, but I felt anxious about the presentation.",
+    "expected_experiences": [
+      {"aspect": "stress", "polarity": "positive", "negated": true, "emotion": "neutral"},
+      {"aspect": "mood", "polarity": "negative", "negated": false, "emotion": "fear"}
+    ],
+    "expected_relations": []
+  },
+  {
+    "id": "eval_03",
+    "entry_date": "2026-12-03",
+    "entry_text": "After exercising for 30 minutes this morning I felt energetic and happy.",
+    "expected_experiences": [
+      {"aspect": "physical_activity", "polarity": "positive", "negated": false, "emotion": "joy", "temporal_reference": "this morning", "resolved_date": "2026-12-03"},
+      {"aspect": "energy", "polarity": "positive", "negated": false, "emotion": "joy"},
+      {"aspect": "mood", "polarity": "positive", "negated": false, "emotion": "joy"}
+    ],
+    "expected_relations": [
+      {"source_aspect": "physical_activity", "target_aspect": "energy", "relation_type": "explicit_temporal"}
+    ]
+  },
+  {
+    "id": "eval_04",
+    "entry_date": "2026-12-03",
+    "entry_text": "I couldn't concentrate on my coursework and skipped lunch.",
+    "expected_experiences": [
+      {"aspect": "concentration", "polarity": "negative", "negated": true, "emotion": "sadness"},
+      {"aspect": "workload", "polarity": "negative", "negated": false, "emotion": "fear"},
+      {"aspect": "food", "polarity": "negative", "negated": false, "emotion": "neutral"}
+    ],
+    "expected_relations": []
+  },
+  {
+    "id": "eval_05",
+    "entry_date": "2026-12-03",
+    "entry_text": "I sometimes feel tired after heavy workload.",
+    "expected_experiences": [
+      {"aspect": "energy", "polarity": "negative", "negated": false, "emotion": "sadness", "temporal_reference": "sometimes", "resolved_date": null},
+      {"aspect": "workload", "polarity": "negative", "negated": false, "emotion": "fear"}
+    ],
+    "expected_relations": []
+  }
+]

@@ -1,91 +1,35 @@
-# Wellbeing Detective — NLP Pipeline Architecture & Evaluation
+# Wellbeing Detective — NLP & Statistical Pipeline
 
-## 1. Research Overview
-**Wellbeing Detective** is an NLP-driven personal wellbeing experience and pattern discovery system. The primary academic research objective is:
-> *Can Natural Language Processing identify meaningful semantic relationships and recurring patterns in an individual's everyday wellbeing experiences using unstructured natural-language journal entries?*
+## 1. Sentence Segmentation
+`LLMExtractor.split_sentences()` segments each journal entry into 0-indexed sentences using spaCy (`en_core_web_sm`) when available, with a regex fallback.
 
-The system rejects simplistic whole-document sentiment analysis or keyword counters in favor of a structured, multi-stage NLP pipeline.
+## 2. Gemini Language Understanding (`app/nlp/llm_extractor.py`)
+A single structured-output request (`JournalLLMAnalysis`) extracts:
+- **8 Permitted Aspects**: `sleep`, `stress`, `energy`, `concentration`, `physical_activity`, `mood`, `workload`, `food`
+- **Polarity & Negation**: `positive`, `negative`, `neutral` with `negated: bool`
+- **Contrast Awareness**: Independent clause interpretation across `but`, `however`, `although`, `though`, `yet`, `while`, `whereas`, `despite`
+- **Aspect-Specific Emotion**: `anger`, `disgust`, `fear`, `joy`, `neutral`, `sadness`, `surprise`, or `uncertain`
+- **Temporal References & Quantities**: Raw expressions without inventing dates or numbers
+- **Explicit Relations**: `explicit_causal` (e.g., `because`, `due to`) and `explicit_temporal` (e.g., `after`, `before`)
 
----
+## 3. Python Validation Layer (`app/nlp/llm_validator.py`)
+Every record is independently verified before database persistence:
+- Pydantic v2 schema & enum enforcement
+- `sentence_index` bounds check
+- Grounding check (`evidence_text` / `extracted_phrase` against the actual sentence)
+- Emotion uncertainty enforcement (`emotion_confidence < EMOTION_UNCERTAINTY_THRESHOLD` -> `uncertain`)
+- Explicit relation cue verification & contrast-boundary protection
 
-## 2. Pipeline Stages
+## 4. Local Temporal Resolution (`app/nlp/temporal_analyzer.py`)
+`dateparser` resolves concrete relative expressions (`yesterday`, `last night`, `two days ago`) anchored to `entry_date`. Vague expressions (`sometimes`, `always`, `often`) remain unresolved (`resolved=False`, `anchor_date=None`).
 
-```
-Raw Journal Entry Text
-          │
-          ▼
-┌─────────────────────────────────┐
-│ 1. Text Preprocessing           │
-│    - Tokenization & Lemmatization│
-│    - POS tagging & Dep parsing  │
-│    - Contrast Boundary Detection │
-│    - Negation Scope Analysis    │
-└────────────────┬────────────────┘
-                 │ ProcessedEntry
-                 ▼
-┌─────────────────────────────────┐
-│ 2. Experience Extraction        │
-│    - 8 Wellbeing Dimensions     │
-│    - Lemma & Dependency Linking │
-│    - Negation Polarity Inversion│
-│    - Quantity & Temporal Parsing│
-└────────────────┬────────────────┘
-                 │ List[ExtractedExperienceData]
-                 ▼
-┌─────────────────────────────────┐
-│ 3. Emotion Analysis (Stage 2)   │
-│    - DistilRoBERTa 7-class      │
-│    - Dynamic VADER Fallback     │
-└────────────────┬────────────────┘
-                 │ List[ExtractedExperience ORM]
-                 ▼
-┌─────────────────────────────────┐
-│ 4. Semantic Similarity (Stage 2)│
-│    - all-MiniLM-L6-v2 (384-dim) │
-│    - Local cosine vector index  │
-└────────────────┬────────────────┘
-                 │
-                 ▼
-┌─────────────────────────────────┐
-│ 5. Relation Extraction (Stage 3)│
-│    - Co-occurrence              │
-│    - Explicit Causal Parsing    │
-│    - Temporal Associations      │
-└────────────────┬────────────────┘
-                 │
-                 ▼
-┌─────────────────────────────────┐
-│ 6. Pattern Discovery (Stage 3)  │
-│    - Association Rule Mining    │
-│    - Temporal Lag Analysis      │
-│    - Insufficient Evidence Gate │
-└─────────────────────────────────┘
-```
+## 5. Local Sentence Embeddings (`app/nlp/semantic_engine.py`)
+`sentence-transformers/all-MiniLM-L6-v2` generates 384-dimensional float32 L2-normalized vectors cached as compressed `.npz` files with SHA-256 hash verification.
 
----
-
-## 3. Linguistic Grounding & The Negation Problem
-
-A fundamental failure mode in personal health text analysis is mishandling negation:
-- *"I was not stressed today"* must **not** register as a high-stress experience.
-- *"I didn't sleep well"* must **not** register as positive sleep.
-
-### Negation Algorithm:
-1. Identify negation triggers (grammatical `dep_ == "neg"`, lexical triggers `not`, `never`, `unable`, and contractions `n't`).
-2. Traverse the dependency tree to find the syntactic head of the negation trigger.
-3. Propagate negation across the subtree governed by the head.
-4. Confine the propagation within strict boundaries:
-   - Sentence boundaries (never leak into neighboring sentences).
-   - Contrast markers (`but`, `however`, `although`, `yet`). Tokens beyond a contrast marker remain unaffected.
-5. Invert polarity accordingly:
-   - Negated negative (`wasn't stressed`) $\rightarrow$ `positive` (low stress).
-   - Negated positive (`didn't sleep well`) $\rightarrow$ `negative` (poor sleep).
-
----
-
-## 4. Evaluation Methodology
-
-The pipeline is quantitatively evaluated on:
-1. **Aspect Detection**: Precision, Recall, and F1-Score against a benchmark set of annotated sentences.
-2. **Polarity Accuracy**: Verifying that positive, negative, and negated expressions receive their true semantic polarity.
-3. **Pattern Validity**: Distinguishing statistical co-occurrence from causation, avoiding spurious assertions when $N < 10$.
+## 6. Statistical Pattern Discovery (`app/nlp/pattern_discovery.py`)
+Runs locally across processed entries when `N >= 10` (`MIN_ENTRIES_FOR_DISCOVERY`):
+1. Explicit Relations Aggregation (`>= 2` entries)
+2. Association Rule Mining (`MIN_ASSOCIATION_COUNT = 3`, `MIN_CONFIDENCE = 0.50`, `MIN_LIFT = 1.15`)
+3. Semantic Clustering (`similarity_threshold = 0.70`, `MIN_CLUSTER_SIZE = 3`)
+4. Temporal Recurrence (`min_occurrences = 3`, `concentration_threshold = 0.35`)
+5. Longitudinal Trends (`min_total_mentions = 4`)

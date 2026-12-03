@@ -5,6 +5,8 @@ Loaded from environment variables via pydantic-settings.
 """
 from __future__ import annotations
 from pathlib import Path
+from typing import Optional
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,15 +28,33 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "dev-secret-key-replace-in-production"
     DEBUG: bool = True
     APP_TITLE: str = "Wellbeing Detective"
-    APP_VERSION: str = "1.0.0"
+    APP_VERSION: str = "2.0.0"
+    ANALYSIS_VERSION: str = "2.0.0-hybrid-gemini"
 
     # Database
     DATABASE_URL: str = "sqlite:///./data/wellbeing.db"
 
-    # NLP Models
+    # Gemini LLM API (Language Understanding)
+    GEMINI_API_KEY: Optional[str] = Field(default=None, repr=False)
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    GEMINI_TIMEOUT_SECONDS: float = 30.0
+    GEMINI_MAX_RETRIES: int = 2
+    EMOTION_UNCERTAINTY_THRESHOLD: float = 0.45
+    REQUIRE_LLM_CONSENT: bool = True
+
+    # Local NLP Models
     SENTENCE_TRANSFORMER_MODEL: str = "sentence-transformers/all-MiniLM-L6-v2"
-    EMOTION_MODEL: str = "j-hartmann/emotion-english-distilroberta-base"
     SPACY_MODEL: str = "en_core_web_sm"
+
+    @property
+    def is_gemini_configured(self) -> bool:
+        """Return True if a non-empty, non-placeholder Gemini API key is configured."""
+        if not self.GEMINI_API_KEY:
+            return False
+        key = self.GEMINI_API_KEY.strip()
+        if not key or key in ("your_api_key", "your_api_key_here", "REPLACE_ME"):
+            return False
+        return True
 
     # Similarity thresholds (adjustable during testing without code changes)
     SEMANTIC_SIMILARITY_THRESHOLD: float = 0.65

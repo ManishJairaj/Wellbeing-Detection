@@ -21,10 +21,10 @@ from app.models.database import Base, engine
 
 @pytest.fixture(scope="module")
 def client():
-    """Create test client with fresh database tables."""
-    # Ensure tables are created
+    """Create test client with fresh database tables and explicit consent enabled."""
     app = create_app()
     with TestClient(app) as test_client:
+        test_client.post("/api/system/consent", json={"consent_given": True})
         yield test_client
 
 
@@ -37,13 +37,16 @@ class TestSystemAPI:
         data = response.json()
         assert data["status"] == "ok"
         assert data["db"] == "connected"
+        assert data["embedding_model_loaded"] is True
 
     def test_models_status(self, client):
         response = client.get("/api/models/status")
         assert response.status_code == 200
         data = response.json()
-        assert data["spacy"] is True
-        assert "core_web_sm" in data["spacy_model"]
+        assert data["architecture"] == "hybrid_llm_local_nlp"
+        assert data["sentence_transformer"] is True
+        assert "gemini_configured" in data
+        assert "gemini_model" in data
 
 
 class TestVerticalSliceJournalFlow:
@@ -90,11 +93,12 @@ class TestVerticalSliceJournalFlow:
         assert "energy" in aspects
         assert "physical_activity" in aspects
 
-        # Stage 2 emotion verification
+        # Hybrid LLM emotion & provenance verification
         for exp in analysis_data["experiences"]:
             assert exp["emotion"] is not None
             assert exp["emotion_confidence"] is not None
-            assert exp["emotion_model_used"] in ("distilroberta", "vader_fallback")
+            assert exp["emotion_model_used"] == "gemini"
+            assert exp["validation_status"] == "validated"
 
         # 4. Verify relations extracted (co-occurrences in Stage 1)
         assert len(analysis_data["relations"]) > 0

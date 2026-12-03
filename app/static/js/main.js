@@ -195,6 +195,41 @@
     const searchHistoryInput = document.getElementById('searchHistoryInput');
     const promptChips = document.querySelectorAll('.prompt-chip');
 
+    // Check Gemini API consent status on Journal page
+    const consentBanner = document.getElementById('journalConsentBanner');
+    const grantConsentBannerBtn = document.getElementById('grantConsentBannerBtn');
+    if (consentBanner) {
+      fetch('/api/system/consent')
+        .then(r => r.ok ? r.json() : null)
+        .then(data => {
+          if (data && !data.consent_given) {
+            consentBanner.style.removeProperty('display');
+            consentBanner.classList.remove('d-none');
+          } else {
+            consentBanner.setAttribute('style', 'display: none !important;');
+          }
+        })
+        .catch(() => {});
+
+      if (grantConsentBannerBtn) {
+        grantConsentBannerBtn.addEventListener('click', async () => {
+          try {
+            const res = await fetch('/api/system/consent', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ consent_given: true })
+            });
+            if (res.ok) {
+              consentBanner.setAttribute('style', 'display: none !important;');
+              showToast('Consent granted for Gemini API analysis.', 'success');
+            }
+          } catch (e) {
+            showToast('Failed to update consent.', 'error');
+          }
+        });
+      }
+    }
+
     // Default date to today if empty
     if (journalDate && !journalDate.value) {
       const today = new Date().toISOString().split('T')[0];
@@ -618,9 +653,9 @@
           const quantity = asp.quantity || asp.normalized_value || asp.numeric_value || null;
           const context = asp.context || asp.sentence_text || asp.sentence || null;
           const emotion = asp.emotion || null;
+          const isUncertain = Boolean(asp.is_uncertain || emotion === 'uncertain');
           const confidence = asp.emotion_confidence ? Math.round(asp.emotion_confidence * 100) : null;
-          const modelUsed = asp.emotion_model_used || 'distilroberta';
-          const isFallback = modelUsed === 'vader_fallback';
+          const temporalRef = asp.temporal_reference || null;
 
           return `
             <div class="col-md-6 mb-3">
@@ -652,14 +687,15 @@
 
                 <div class="aspect-metadata-row d-flex flex-wrap gap-2 align-items-center">
                   ${quantity ? `<span class="meta-pill">📏 Quantity: <strong>${quantity}</strong></span>` : ''}
+                  ${temporalRef ? `<span class="meta-pill">🕒 Time: <strong>${temporalRef}</strong></span>` : ''}
                   ${emotion ? `
                     <span class="meta-pill">
-                      🎭 Emotion: <strong>${emotion}</strong> ${confidence ? `(${confidence}%)` : ''}
+                      🎭 Emotion: <strong>${emotion}</strong> ${(!isUncertain && confidence) ? `(${confidence}%)` : ''}
                     </span>
                   ` : ''}
-                  ${isFallback ? `
-                    <span class="badge bg-warning text-dark border" title="DistilRoBERTa unavailable; rule-based fallback applied">
-                      VADER Fallback
+                  ${isUncertain ? `
+                    <span class="badge bg-secondary-subtle text-secondary border" title="Ambiguous emotional evidence; labeled uncertain rather than forced">
+                      Uncertain emotion
                     </span>
                   ` : ''}
                 </div>
@@ -882,21 +918,77 @@
   async function initSettingsPage() {
     const spacyStatusEl = document.getElementById('spacyModelStatus');
     const transformerStatusEl = document.getElementById('transformerModelStatus');
-    const emotionStatusEl = document.getElementById('emotionModelStatus');
+    const geminiStatusEl = document.getElementById('geminiModelStatus');
+    const geminiModelBadgeEl = document.getElementById('geminiModelNameBadge');
+    const consentBadgeEl = document.getElementById('consentStatusBadge');
+    const toggleConsentBtn = document.getElementById('toggleConsentBtn');
     const clearDataBtn = document.getElementById('clearDataBtn');
     const exportDataBtn = document.getElementById('exportDataBtn');
+
+    // ---- Consent status from /api/system/consent ----
+    let currentConsent = false;
+    function renderConsentUI(granted) {
+      currentConsent = Boolean(granted);
+      if (consentBadgeEl) {
+        consentBadgeEl.innerHTML = currentConsent
+          ? '<span class="badge bg-success">✓ Consent Granted</span>'
+          : '<span class="badge bg-warning text-dark">⚠ Consent Not Granted</span>';
+      }
+      if (toggleConsentBtn) {
+        toggleConsentBtn.disabled = false;
+        toggleConsentBtn.textContent = currentConsent ? 'Revoke Consent' : 'Grant Consent';
+        toggleConsentBtn.className = currentConsent
+          ? 'btn btn-sm btn-outline-danger'
+          : 'btn btn-sm btn-detective';
+      }
+    }
+
+    try {
+      const consentRes = await fetch('/api/system/consent');
+      if (consentRes.ok) {
+        const cData = await consentRes.json();
+        renderConsentUI(cData.consent_given);
+      }
+    } catch (e) {
+      console.warn('Consent status fetch failed:', e);
+    }
+
+    if (toggleConsentBtn) {
+      toggleConsentBtn.addEventListener('click', async () => {
+        toggleConsentBtn.disabled = true;
+        try {
+          const res = await fetch('/api/system/consent', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ consent_given: !currentConsent })
+          });
+          if (res.ok) {
+            const cData = await res.json();
+            renderConsentUI(cData.consent_given);
+            showToast(
+              cData.consent_given ? 'Gemini API consent granted.' : 'Gemini API consent revoked.',
+              'info'
+            );
+          }
+        } catch (e) {
+          showToast('Could not update consent.', 'error');
+          toggleConsentBtn.disabled = false;
+        }
+      });
+    }
 
     // ---- Model status from /api/models/status ----
     try {
       const res = await fetch('/api/models/status');
       if (res.ok) {
         const data = await res.json();
-        if (spacyStatusEl) {
-          const isSpacy = data.spacy || data.spacy_loaded;
-          const modelName = data.spacy_model || 'en_core_web_sm';
-          spacyStatusEl.innerHTML = isSpacy
-            ? `<span class="badge bg-success">✓ Loaded (${modelName})</span>`
-            : '<span class="badge bg-secondary">Not Loaded</span>';
+        if (geminiModelBadgeEl && data.gemini_model) {
+          geminiModelBadgeEl.textContent = data.gemini_model;
+        }
+        if (geminiStatusEl) {
+          geminiStatusEl.innerHTML = data.gemini_configured
+            ? `<span class="badge bg-success">✓ Configured (${data.gemini_model || 'gemini'})</span>`
+            : '<span class="badge bg-danger">✗ API Key Missing</span>';
         }
         if (transformerStatusEl) {
           const isST = data.sentence_transformer || data.transformer_loaded;
@@ -904,23 +996,21 @@
             ? '<span class="badge bg-success">✓ Loaded (all-MiniLM-L6-v2)</span>'
             : '<span class="badge bg-secondary">Not Loaded</span>';
         }
-        if (emotionStatusEl) {
-          if (data.emotion_model) {
-            emotionStatusEl.innerHTML = '<span class="badge bg-success">✓ Loaded (DistilRoBERTa)</span>';
-          } else if (data.emotion_fallback_active) {
-            emotionStatusEl.innerHTML = '<span class="badge bg-warning text-dark">⚠ VADER Fallback Active</span>';
-          } else {
-            emotionStatusEl.innerHTML = '<span class="badge bg-info text-dark">Lexicon Fallback</span>';
-          }
+        if (spacyStatusEl) {
+          const isSpacy = data.spacy || data.spacy_loaded;
+          const modelName = data.spacy_model || 'regex fallback';
+          spacyStatusEl.innerHTML = isSpacy
+            ? `<span class="badge bg-success">✓ Loaded (${modelName})</span>`
+            : '<span class="badge bg-info text-dark">Regex Fallback</span>';
         }
       } else {
         throw new Error('Status endpoint unavailable');
       }
     } catch (e) {
       console.warn('Model status fetch failed:', e);
+      if (geminiStatusEl) geminiStatusEl.innerHTML = '<span class="badge bg-warning text-dark">Status Unavailable</span>';
       if (spacyStatusEl) spacyStatusEl.innerHTML = '<span class="badge bg-warning text-dark">Status Unavailable</span>';
       if (transformerStatusEl) transformerStatusEl.innerHTML = '<span class="badge bg-warning text-dark">Status Unavailable</span>';
-      if (emotionStatusEl) emotionStatusEl.innerHTML = '<span class="badge bg-warning text-dark">Status Unavailable</span>';
     }
 
     // ---- Data statistics from /api/system/stats ----

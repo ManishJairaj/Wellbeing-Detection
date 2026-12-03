@@ -145,3 +145,20 @@ def test_delete_then_stats_shows_zero():
     data = res.json()
     assert data["total_entries"] == 0
     assert data["discovered_patterns"] == 0
+
+
+def test_privacy_consent_grant_and_revoke():
+    """GET/POST /api/system/consent must persist explicit consent and revocation."""
+    grant_res = client.post("/api/system/consent", json={"consent_given": True})
+    assert grant_res.status_code == 200
+    assert grant_res.json()["consent_given"] is True
+    assert grant_res.json()["consented_at"] is not None
+
+    get_res = client.get("/api/system/consent")
+    assert get_res.status_code == 200
+    assert get_res.json()["consent_given"] is True
+
+    revoke_res = client.post("/api/system/consent", json={"consent_given": False})
+    assert revoke_res.status_code == 200
+    assert revoke_res.json()["consent_given"] is False
+    assert revoke_res.json()["revoked_at"] is not None

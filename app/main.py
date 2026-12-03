@@ -2,8 +2,8 @@
 Wellbeing Detective — FastAPI application factory.
 
 Startup sequence:
-  1. Ensure database tables exist
-  2. Load all NLP models (spaCy, SentenceTransformer, DistilRoBERTa)
+  1. Ensure database tables exist and apply backward-compatible migrations
+  2. Load local NLP models (all-MiniLM-L6-v2, optional spaCy) & check Gemini config
   3. Register API routers
   4. Mount static files and Jinja2 templates
 """
@@ -37,17 +37,21 @@ async def lifespan(app: FastAPI):
     from app.models.database import create_all_tables
     create_all_tables()
 
-    # 2. Load all NLP models (eager loading — 18 GB RAM available)
+    # 2. Load local NLP models & check Gemini configuration
     try:
         from app.nlp.model_registry import ModelRegistry
         try:
             ModelRegistry.initialize(settings)
         except Exception as e:
-            logger.critical(f"Model initialization failed: {e}")
-            logger.critical("Run: python -m spacy download en_core_web_sm")
+            logger.critical(f"Local NLP model initialization failed: {e}")
             sys.exit(1)
     except ImportError:
         logger.warning("app.nlp.model_registry not found. NLP models will not be loaded.")
+
+    if not settings.is_gemini_configured:
+        logger.warning(
+            "GEMINI_API_KEY is not configured. Journal analysis will fail until a valid key is set."
+        )
 
     logger.info("Application startup complete.")
     yield

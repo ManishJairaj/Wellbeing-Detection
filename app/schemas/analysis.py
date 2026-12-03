@@ -23,12 +23,19 @@ class ExtractedExperienceSchema(BaseModel):
     normalized_value: Optional[str] = None
     negated: bool
     polarity: Optional[str] = None       # Correction #3: nullable
-    emotion: Optional[str] = None        # Correction #3: nullable
+    emotion: Optional[str] = None
     emotion_confidence: Optional[float] = None
     emotion_model_used: Optional[str] = None
+    is_uncertain: bool = False
+    emotion_reason: Optional[str] = None
     context: Optional[str] = None
     temporal_reference: Optional[str] = None
     quantity: Optional[str] = None
+    evidence_text: Optional[str] = None
+    extraction_model: Optional[str] = None
+    analysis_version: Optional[str] = None
+    validation_status: Optional[str] = None
+    processing_timestamp: Optional[datetime.datetime] = None
     sentence_index: int
     sentence_text: Optional[str] = None
 
@@ -46,6 +53,7 @@ class ExtractedRelationSchema(BaseModel):
     cue_word: Optional[str] = None
     sentence_index: Optional[int] = None
     sentence_text: Optional[str] = None
+    evidence_text: Optional[str] = None
 
 
 class SimilarEntrySchema(BaseModel):

@@ -49,6 +49,11 @@ class TestDiscoveriesAPI:
         assert "Insufficient data" in data["message"]
 
     def test_seed_demo_data_and_verify_discoveries(self, client):
+        # 0. Grant explicit consent for Gemini API processing
+        consent_resp = client.post("/api/system/consent", json={"consent_given": True})
+        assert consent_resp.status_code == 200
+        assert consent_resp.json()["consent_given"] is True
+
         # 1. Trigger seeding
         seed_resp = client.post("/api/journal/seed-demo")
         assert seed_resp.status_code == 200

@@ -108,11 +108,20 @@ def delete_journal_entry(entry_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/seed-demo")
-def seed_demo_data():
+def seed_demo_data(db: Session = Depends(get_db)):
     """
-    Seed the database with longitudinal demo entries and run NLP analysis.
-    Useful for demonstration and evaluation of Stage 3 pattern discovery.
+    Seed the database with longitudinal demo entries and run hybrid NLP analysis.
+    Requires explicit user consent before transmitting entries to the Gemini API.
     """
+    from app.config import settings
+    from app.services.consent_service import is_consent_granted
+
+    if settings.REQUIRE_LLM_CONSENT and not is_consent_granted(db):
+        raise HTTPException(
+            status_code=403,
+            detail="Explicit user consent is required before analyzing demo entries with the Gemini API.",
+        )
+
     from app.scripts.seed_demo_data import seed_dataset
     count = seed_dataset(clear_existing=True)
     return {"message": f"Successfully seeded and analyzed {count} demo entries.", "count": count}

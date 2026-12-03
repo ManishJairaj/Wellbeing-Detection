@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.models.database import get_db
+from app.nlp.llm_extractor import LLMExtractor
 from app.schemas.analysis import AnalysisResponse, ExtractedExperienceSchema, ExtractedRelationSchema, SimilarEntrySchema
 from app.services.analysis_service import find_similar_entries
 from app.services.journal_service import get_entry
@@ -59,6 +60,9 @@ def get_analysis(entry_id: int, db: Session = Depends(get_db)):
     if entry.processing_status == "processed":
         similar_entries = find_similar_entries(db, entry_id=entry.id, top_k=5)
 
+    sentences = LLMExtractor.split_sentences(entry.entry_text)
+    has_contrast = LLMExtractor.detect_contrast(sentences)
+
     return AnalysisResponse(
         entry_id=entry.id,
         entry_date=entry.entry_date,
@@ -70,8 +74,8 @@ def get_analysis(entry_id: int, db: Session = Depends(get_db)):
         similar_entries=similar_entries,
         aspect_counts=aspect_counts,
         has_negation=has_negation,
-        has_contrast=False,
-        sentence_count=len(entry.embeddings),
+        has_contrast=has_contrast,
+        sentence_count=len(entry.embeddings) if entry.embeddings else len(sentences),
     )
 
 

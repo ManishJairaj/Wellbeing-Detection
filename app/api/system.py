@@ -11,6 +11,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import Response
+from pydantic import BaseModel
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
@@ -18,6 +19,7 @@ from app.models.database import get_db
 from app.models.journal import JournalEntry
 from app.models.experience import ExtractedExperience, ExtractedRelation, SentenceEmbedding
 from app.models.pattern import DiscoveredPattern
+from app.services.consent_service import get_consent_status_dict, set_consent
 
 try:
     from app.nlp.model_registry import ModelRegistry
@@ -42,7 +44,7 @@ router = APIRouter(prefix="/api", tags=["system"])
 
 @router.get("/health")
 def health_check(db: Session = Depends(get_db)):
-    """Check application health and database connectivity."""
+    """Check application health, database connectivity, and hybrid model readiness."""
     try:
         db.execute(text("SELECT 1"))
         db_status = "connected"
@@ -50,12 +52,42 @@ def health_check(db: Session = Depends(get_db)):
         db_status = f"error: {e}"
 
     entries_count = db.scalar(select(func.count(JournalEntry.id))) or 0
+    model_status = ModelRegistry.status()
 
     return {
         "status": "ok",
         "db": db_status,
         "entries_count": entries_count,
+        "architecture": model_status.get("architecture", "hybrid_llm_local_nlp"),
+        "gemini_configured": model_status.get("gemini_configured", False),
+        "embedding_model_loaded": model_status.get("sentence_transformer", False),
+        "overall_ready": model_status.get("overall_ready", False) and db_status == "connected",
     }
+
+
+# ---------------------------------------------------------------------------
+# Privacy Consent (External Gemini API transmission)
+# ---------------------------------------------------------------------------
+
+class ConsentUpdateRequest(BaseModel):
+    """Request body for granting or revoking Gemini API transmission consent."""
+    consent_given: bool
+
+
+@router.get("/system/consent")
+def get_privacy_consent(db: Session = Depends(get_db)):
+    """Return current explicit consent status and disclosure text."""
+    return get_consent_status_dict(db)
+
+
+@router.post("/system/consent")
+def update_privacy_consent(
+    payload: ConsentUpdateRequest,
+    db: Session = Depends(get_db),
+):
+    """Grant or revoke explicit consent to transmit journal entries to Gemini API."""
+    set_consent(db, payload.consent_given)
+    return get_consent_status_dict(db)
 
 
 # ---------------------------------------------------------------------------
@@ -155,6 +187,11 @@ def export_data(db: Session = Depends(get_db)):
                 "emotion": ex.emotion,
                 "emotion_confidence": ex.emotion_confidence,
                 "emotion_model_used": ex.emotion_model_used,
+                "is_uncertain": ex.is_uncertain,
+                "emotion_reason": ex.emotion_reason,
+                "evidence_text": ex.evidence_text,
+                "extraction_model": ex.extraction_model,
+                "validation_status": ex.validation_status,
             }
             for ex in exps
         ]
@@ -173,6 +210,7 @@ def export_data(db: Session = Depends(get_db)):
                 "source_phrase": r.source_phrase,
                 "target_phrase": r.target_phrase,
                 "sentence_index": r.sentence_index,
+                "evidence_text": r.evidence_text,
             }
             for r in rels
         ]

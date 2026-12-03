@@ -13,7 +13,7 @@
       <p class="text-secondary mb-0">Inspect NLP model statuses, privacy safeguards, and manage local journal data.</p>
     </div>
     <span class="badge bg-light text-secondary border px-3 py-2">
-      🔒 100% Offline & Private
+      🌐 Hybrid: Cloud LLM + Local NLP
     </span>
   </div>
 
@@ -21,26 +21,48 @@
     <!-- Left Column (8/12) -->
     <div class="col-lg-8">
 
+      <!-- 0. Privacy & External API Consent -->
+      <div class="detective-card mb-4">
+        <div class="card-header-clean">
+          <h5><span>🛡️</span> Privacy &amp; Gemini API Consent</h5>
+          <span class="small text-muted">Endpoints: /api/system/consent</span>
+        </div>
+        <div class="card-body-clean">
+          <p class="small text-secondary mb-3">
+            Journal entry text (and entry date) is transmitted to Google's Gemini API for language understanding only after you grant explicit consent. Sentence embeddings (MiniLM), statistical pattern discovery, and SQLite storage remain local.
+          </p>
+          <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 p-3 rounded border bg-light">
+            <div>
+              <span class="fw-semibold text-dark me-2">Transmission Consent:</span>
+              <span id="consentStatusBadge"><span class="badge bg-secondary">Checking...</span></span>
+            </div>
+            <button id="toggleConsentBtn" class="btn btn-sm btn-detective-outline" disabled>
+              Checking...
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- 1. Model Status Section -->
       <div class="detective-card mb-4">
         <div class="card-header-clean">
-          <h5><span>🧠</span> Natural Language Processing Models</h5>
+          <h5><span>🧠</span> Hybrid NLP &amp; LLM Models</h5>
           <span class="small text-muted">Endpoints: /api/models/status</span>
         </div>
         <div class="card-body-clean">
           <div class="row g-3">
-            <!-- spaCy Pipeline -->
+            <!-- Gemini LLM API -->
             <div class="col-md-12">
               <div class="p-3 rounded border bg-light d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div>
                   <div class="fw-bold text-dark mb-1">
-                    spaCy Linguistic Parser <span class="badge bg-secondary ms-2">en_core_web_sm</span>
+                    Google Gemini LLM API <span class="badge bg-primary ms-2" id="geminiModelNameBadge">gemini-3.5-flash-lite</span>
                   </div>
                   <div class="small text-secondary">
-                    Tokenization, Part-of-Speech (POS) tagging, Lemmatization, Dependency Parsing, and Negation cues.
+                    Aspect-level experience extraction, negation, contrast, emotion interpretation, temporal &amp; relation extraction (validated by Python).
                   </div>
                 </div>
-                <div id="spacyModelStatus">
+                <div id="geminiModelStatus">
                   <span class="spinner-border spinner-border-sm text-secondary" role="status"></span>
                   <span class="small text-muted ms-1">Checking...</span>
                 </div>
@@ -52,10 +74,10 @@
               <div class="p-3 rounded border bg-light d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div>
                   <div class="fw-bold text-dark mb-1">
-                    Sentence Transformer <span class="badge bg-secondary ms-2">all-MiniLM-L6-v2</span>
+                    Sentence Transformer (Local) <span class="badge bg-secondary ms-2">all-MiniLM-L6-v2</span>
                   </div>
                   <div class="small text-secondary">
-                    Dense semantic embeddings (384-dimensions) for cross-entry similarity and semantic QA (Stage 3).
+                    Local 384-dimensional dense semantic embeddings for cross-entry similarity, clustering, and semantic search.
                   </div>
                 </div>
                 <div id="transformerModelStatus">
@@ -65,18 +87,18 @@
               </div>
             </div>
 
-            <!-- Emotion Classifier -->
+            <!-- spaCy Sentence Splitter -->
             <div class="col-md-12">
               <div class="p-3 rounded border bg-light d-flex align-items-center justify-content-between flex-wrap gap-2">
                 <div>
                   <div class="fw-bold text-dark mb-1">
-                    Emotion Classifier <span class="badge bg-secondary ms-2">GoEmotions / Lexicon Fallback</span>
+                    spaCy Sentence Splitter (Local) <span class="badge bg-secondary ms-2">en_core_web_sm</span>
                   </div>
                   <div class="small text-secondary">
-                    Multi-label fine-grained emotion classification and polarity mapping across 27 emotional states.
+                    Local sentence segmentation helper for sentence indexing and embedding alignment.
                   </div>
                 </div>
-                <div id="emotionModelStatus">
+                <div id="spacyModelStatus">
                   <span class="spinner-border spinner-border-sm text-secondary" role="status"></span>
                   <span class="small text-muted ms-1">Checking...</span>
                 </div>
@@ -246,7 +268,7 @@
             Wellbeing Detective is an academic research software designed to explore computational linguistics and association rule mining on personal reflections.
           </p>
           <p class="mb-0">
-            It is not intended as medical advice or psychiatric diagnostic criteria. Journal entries are stored locally. No data is sent to external services.
+            It is not intended as medical advice or psychiatric diagnostic criteria. Journal entries are stored locally in SQLite; when consent is granted, entry text is sent to Google's Gemini API for language understanding.
           </p>
         </div>
       </div>
